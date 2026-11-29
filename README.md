@@ -3,15 +3,18 @@
 A Windows app that puts your own 2D pattern images onto CS2 weapon models and renders them with Blender, so you can see what a skin looks like on the gun.
 
 
-## Download v1.3.1 for Windows
+## Download v1.3.3 for Windows
 
-[**Download the Windows ZIP**](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/download/v1.3.1/Antigravity-CS2-Skin-Forge-v1.3.1-Windows.zip) · [Release notes](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/tag/v1.3.1) · [SHA-256 checksums](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/download/v1.3.1/Antigravity-CS2-Skin-Forge-v1.3.1-SHA256SUMS.txt)
+[**Download the Windows ZIP**](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/download/v1.3.3/Antigravity-CS2-Skin-Forge-v1.3.3-Windows.zip) Â· [Release notes](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/tag/v1.3.3) Â· [SHA-256 checksums](https://github.com/Smokianlord/Antigravity-CS2-Skin-Forge/releases/download/v1.3.3/Antigravity-CS2-Skin-Forge-v1.3.3-SHA256SUMS.txt)
 
 Extract the **entire ZIP**, then run `Antigravity CS2 Skin Forge.exe`. Keep the included `Assets/Textures` folder and renderer beside the app. [Blender](https://www.blender.org/download/) 4.0+ is required separately.
 
-### New in v1.3.1: brighter paint, more realistic surface detail
+### New in v1.3.3: four-decimal placement precision and export fixes
 
-Controlled highlights preserve the pattern colors, while directional reflections and clearer shadows reveal the weapon's shape. Roughness handling is corrected, and the download now includes the normal and roughness maps used by the renderer. Select **Studio Pro** and reset Color sliders to **1.0** for the intended look.
+- **0.0001 placement steps:** Horizontal offset, vertical offset and scale now support four decimal places with exact typed values and single-step arrow/track nudges.
+- **0.01 color steps:** Brightness, contrast and saturation use fine 0.01 steps across typed entry, spin arrows and slider clicks.
+- **Preview & background fixes:** Live preview now works when Format is set to JPEG, and final PNG/JPEG exports apply the selected solid background color instead of rendering black.
+- Includes all v1.3.1 Studio Pro lighting, surface normal/roughness handling and bundled weapon maps. Select **Studio Pro** and reset Color sliders to **1.0** for the intended look.
 
 <img src="docs/images/rendering_fix_comparison_v1.3.1.jpg" alt="Rendering comparison: previous flat lighting above, updated reflections and shadows below" width="950">
 
@@ -26,7 +29,7 @@ Controlled highlights preserve the pattern colors, while directional reflections
 
 <img src="docs/images/placement_tab.png" alt="Placement tab with the live preview" width="950">
 
-## Example renders — v1.3.1
+## Example renders â€” v1.3.1
 
 | AK-47 | AWP |
 | :---: | :---: |
@@ -77,7 +80,7 @@ python -m pip install pyinstaller
 python build_release.py
 ```
 
-The build writes the executable, complete portable ZIP and checksums to `dist/v1.3.1/`. Weapon maps are saved as lossless PNGs and checked for identical pixels before packaging.
+The build writes the executable, complete portable ZIP and checksums to `dist/v<version>/`. Weapon maps are saved as lossless PNGs and checked for identical pixels before packaging.
 
 ## Lighting and materials
 

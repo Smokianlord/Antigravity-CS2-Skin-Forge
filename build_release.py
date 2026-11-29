@@ -23,6 +23,7 @@ def sha256(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--skip-build", action="store_true", help="Reuse the current version's compiled executable")
+    parser.add_argument("--exe-only", action="store_true", help="Build the executable without repackaging the portable ZIP")
     args = parser.parse_args()
     version = core.APP_VERSION
     output = ROOT / "dist" / ("v" + version)
@@ -60,6 +61,9 @@ def main():
         subprocess.run(command, cwd=ROOT, env=environment, check=True)
     if not executable.is_file():
         raise FileNotFoundError(executable)
+    if args.exe_only:
+        print(f"Executable: {executable}", flush=True)
+        return
     for source in [executable, ROOT / "blender_headless_render.py", ROOT / "README.md",
                    ROOT / "docs" / "releases" / ("RELEASE_NOTES_v" + version + ".md")]:
         shutil.copy2(source, package / source.name)

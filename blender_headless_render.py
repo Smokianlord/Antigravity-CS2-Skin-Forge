@@ -48,7 +48,8 @@ if "Cycles" in engine:
             pass
 
     comp_lower = compute_device.lower()
-    if "cpu" in comp_lower and "gpu" not in comp_lower and "hybrid" not in comp_lower:
+    has_gpu = any(d.type in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI') for d in prefs.devices)
+    if (not has_gpu) or ("cpu" in comp_lower and "gpu" not in comp_lower and "hybrid" not in comp_lower):
         bpy.context.scene.cycles.device = 'CPU'
         for d in prefs.devices:
             if d.type == 'CPU':

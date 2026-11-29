@@ -7,7 +7,7 @@ import sys
 
 from PIL import Image
 
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.3"
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".tga")
 PREVIEW_MAX_TEXTURE = 1024
 
@@ -228,7 +228,7 @@ def build_command(blender_exe, weapon, tex_path, out_path, blend_path, quality, 
 
 def run_blender(cmd):
     flags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
-    proc = subprocess.run(cmd, capture_output=True, text=True, creationflags=flags)
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=flags)
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "").strip().splitlines()[-3:]
         raise RuntimeError("Blender exited with code %d: %s" % (proc.returncode, " | ".join(tail)))

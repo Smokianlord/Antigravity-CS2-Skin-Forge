@@ -1,4 +1,5 @@
 """Antigravity CS2 Skin Forge - Qt front end. Rendering/asset logic lives in skinforge_core.py."""
+import copy
 import os
 import random
 import shutil
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
 import skinforge_core as core
 
 ACCENT = "#ff6a1a"
-PREVIEW_QUALITY = "Preview (540p | 4 Samples)"
+PREVIEW_QUALITY = "Preview (540p | 8 Samples)"
 
 QSS = """
 * { font-family: "Segoe UI"; font-size: 13px; color: #ececf1; }
@@ -241,7 +242,7 @@ class SliderField(QWidget):
     changed = Signal(float)
     released = Signal()
 
-    def __init__(self, title, lo, hi, step, default, suffix=""):
+    def __init__(self, title, lo, hi, step, default, suffix="", decimals=2):
         super().__init__()
         self._step, self._default = step, default
         lay = QGridLayout(self)
@@ -250,12 +251,15 @@ class SliderField(QWidget):
         self.label = QLabel(title)
         self.slider = QSlider(Qt.Orientation.Horizontal)
         self.slider.setRange(round(lo / step), round(hi / step))
+        self.slider.setSingleStep(1)
+        self.slider.setPageStep(1)
         self.spin = QDoubleSpinBox()
         self.spin.setRange(lo, hi)
         self.spin.setSingleStep(step)
-        self.spin.setDecimals(2)
+        self.spin.setDecimals(decimals)
+        self.spin.setToolTip(f"Type up to {decimals} decimal places, or use the arrows for {step:g} steps.")
         self.spin.setSuffix(suffix)
-        self.spin.setFixedWidth(78)
+        self.spin.setFixedWidth(104 if decimals > 2 else 78)
         self.reset = QPushButton("Reset")
         self.reset.setFixedWidth(56)
         self.reset.setToolTip("Reset to default")
@@ -274,12 +278,18 @@ class SliderField(QWidget):
         return self.spin.value()
 
     def setValue(self, v, emit=True):
-        self.spin.setValue(v)  # triggers _from_spin
         if not emit:
+            self.spin.blockSignals(True)
+            self.slider.blockSignals(True)
+            self.spin.setValue(v)
+            self.slider.setValue(round(self.spin.value() / self._step))
+            self.spin.blockSignals(False)
+            self.slider.blockSignals(False)
             return
+        self.spin.setValue(v)  # triggers _from_spin
 
     def _from_slider(self, i):
-        v = round(i * self._step, 4)
+        v = round(i * self._step, self.spin.decimals())
         if abs(self.spin.value() - v) > 1e-9:
             self.spin.setValue(v)
 
@@ -297,6 +307,7 @@ class ResizeDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Resize texture")
         self.path, self.result_path = path, None
+        Image.MAX_IMAGE_PIXELS = None
         with Image.open(path) as im:
             self.ow, self.oh = im.size
         lay = QVBoxLayout(self)
@@ -334,6 +345,7 @@ class ResizeDialog(QDialog):
     def _save(self):
         base, ext = os.path.splitext(self.path)
         out = f"{base}_{self.w.value()}x{self.h.value()}{ext}"
+        Image.MAX_IMAGE_PIXELS = None
         with Image.open(self.path) as im:
             im = im.resize((self.w.value(), self.h.value()), Image.Resampling.LANCZOS)
             if ext.lower() in (".jpg", ".jpeg"):
@@ -363,7 +375,7 @@ class MainWindow(QMainWindow):
         self.bridge.job_log.connect(self._log)
         self.bridge.job_done.connect(self._on_job_done)
 
-        self.cfg = QSettings("Smokianlord", "CS2SkinForge")
+        self.cfg = QSettings(QSettings.defaultFormat(), QSettings.Scope.UserScope, "Smokianlord", "CS2SkinForge")
         self.in_dir = self.cfg.value("in_dir", core.default_input_folder)
         self.out_dir = self.cfg.value("out_dir", core.default_out_folder)
         self.blend_dir = self.cfg.value("blend_dir", core.default_blend_folder)
@@ -522,9 +534,9 @@ class MainWindow(QMainWindow):
         page, lay = self._page()
         card, cl = self._card()
         cl.addWidget(self._section("Texture placement"))
-        self.f_x = SliderField("Horizontal offset", -1.0, 1.0, 0.01, 0.0)
-        self.f_y = SliderField("Vertical offset", -1.0, 1.0, 0.01, 0.0)
-        self.f_scale = SliderField("Scale", 0.1, 5.0, 0.05, 1.0, "×")
+        self.f_x = SliderField("Horizontal offset", -1.0, 1.0, 0.0001, 0.0, decimals=4)
+        self.f_y = SliderField("Vertical offset", -1.0, 1.0, 0.0001, 0.0, decimals=4)
+        self.f_scale = SliderField("Scale", 0.1, 5.0, 0.0001, 1.0, "×", decimals=4)
         for f in (self.f_x, self.f_y, self.f_scale):
             cl.addWidget(f)
         flips = QHBoxLayout()
@@ -535,7 +547,7 @@ class MainWindow(QMainWindow):
         reset = QPushButton("Reset placement"); reset.clicked.connect(self.reset_placement)
         cl.addWidget(reset)
         lay.addWidget(card)
-        tip = QLabel("Tip: click a slider and use the arrow keys for fine nudges; the preview updates as you go. "
+        tip = QLabel("Tip: position and scale accept four decimals. Use the arrows for 0.0001 steps, or type an exact value. "
                      "Double-click the preview to fit it, scroll to zoom, drag to pan.")
         tip.setProperty("muted", True); tip.setWordWrap(True)
         lay.addWidget(tip); lay.addStretch(1)
@@ -705,6 +717,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, e):
         self._cancel.set()
+        self._preview_timer.stop()
+        self._view_timer.stop()
         for key, val in (("in_dir", self.in_dir), ("out_dir", self.out_dir), ("blend_dir", self.blend_dir),
                          ("blender", self.blender_exe), ("lighting", self.cb_lighting.currentText()),
                          ("quality", self.cb_quality.currentText()), ("engine", self.cb_engine.currentText()),
@@ -853,7 +867,7 @@ class MainWindow(QMainWindow):
         if path != cur:
             return
         if tag == "detail":
-            pm = QPixmap.fromImage(img).scaled(self.tex_detail.width() - 4, 168, Qt.AspectRatioMode.KeepAspectRatio,
+            pm = QPixmap.fromImage(img).scaled(max(1, self.tex_detail.width() - 4), 168, Qt.AspectRatioMode.KeepAspectRatio,
                                                Qt.TransformationMode.SmoothTransformation)
             self.tex_detail.setPixmap(pm)
             size = os.path.getsize(path) if os.path.exists(path) else 0
@@ -972,7 +986,9 @@ class MainWindow(QMainWindow):
         out = os.path.join(core.preview_cache_dir, "preview.png")
         try:
             os.makedirs(core.preview_cache_dir, exist_ok=True)
-            cmd = core.build_command(blender, weapon, tex, out, "SKIP", PREVIEW_QUALITY, s, transparent=True, proxy=True)
+            preview_settings = copy.copy(s)
+            preview_settings.fmt = "PNG"
+            cmd = core.build_command(blender, weapon, tex, out, "SKIP", PREVIEW_QUALITY, preview_settings, transparent=True, proxy=True)
             core.run_blender(cmd)
             with Image.open(out) as im:
                 img = im.convert("RGBA")
@@ -1072,6 +1088,9 @@ class MainWindow(QMainWindow):
     def _run_jobs(self, jobs, s, color, bg, out_dir, blend_dir, blender):
         ok = bad = 0
         ext = ".png" if s.fmt == "PNG" else ".jpg"
+        Image.MAX_IMAGE_PIXELS = None
+        render_settings = copy.copy(s)
+        render_settings.fmt = "PNG"
         for i, (w, tex) in enumerate(jobs):
             if self._cancel.is_set():
                 break
@@ -1079,9 +1098,15 @@ class MainWindow(QMainWindow):
             self.bridge.job_progress.emit(i, len(jobs), f"[{i + 1}/{len(jobs)}] Rendering {w['name']} with {os.path.basename(tex)}…")
             out_img = os.path.join(out_dir, f"True3D_{w['id']}_{stem}_PlaySide{ext}")
             blend_out = os.path.join(blend_dir, f"True3D_{w['id']}_{stem}_Project.blend") if s.save_blend else "SKIP"
+            # Render transparent PNG first so color grading and background compositing apply cleanly for PNG & JPEG.
+            if s.fmt == "PNG":
+                render_target = out_img
+            else:
+                os.makedirs(core.preview_cache_dir, exist_ok=True)
+                render_target = os.path.join(core.preview_cache_dir, f"batch_{os.getpid()}_{i}.png")
             try:
-                core.run_blender(core.build_command(blender, w, tex, out_img, blend_out, s.quality, s, transparent=s.transparent and s.fmt == "PNG"))
-                with Image.open(out_img) as im:
+                core.run_blender(core.build_command(blender, w, tex, render_target, blend_out, s.quality, render_settings, transparent=True))
+                with Image.open(render_target) as im:
                     render = core.apply_color(im.convert("RGBA"), *color)
                 if not s.transparent or s.fmt == "JPEG":
                     render = core.composite_on(render, bg)
@@ -1094,6 +1119,12 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 bad += 1
                 self.bridge.job_log.emit(f"FAILED: {w['name']} - {e}")
+            finally:
+                if render_target != out_img and os.path.exists(render_target):
+                    try:
+                        os.remove(render_target)
+                    except OSError:
+                        pass
             self.bridge.job_progress.emit(i + 1, len(jobs), "")
         self.bridge.job_done.emit(ok, bad, self._cancel.is_set())
 
